@@ -12,6 +12,9 @@ async function generateCard() {
     buttonText.textContent = 'AI正在总结...';
 
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !tab.url) {
+      throw new Error('当前页面不支持生成卡片');
+    }
     
     // 获取页面内容
     const result = await chrome.scripting.executeScript({
@@ -45,7 +48,7 @@ async function generateCard() {
     
     // 等待动画完成后打开卡片生成器
     setTimeout(() => {
-      chrome.tabs.create({ url: 'card-generator.html' });
+      chrome.tabs.create({ url: chrome.runtime.getURL('card-generator.html') });
     }, 300);
 
   } catch (error) {
@@ -179,8 +182,8 @@ async function getSummary(pageContent) {
       throw new Error('请先在扩展设置中配置 API 信息');
     }
 
-    console.log('Sending request to:', `${baseUrl}${endpoint}`);
-    console.log('Request body:', body);
+    baseUrl = baseUrl.replace(/\/+$/, '');
+    endpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
     const response = await fetch(`${baseUrl}${endpoint}`, {
       method: 'POST',
@@ -195,8 +198,6 @@ async function getSummary(pageContent) {
     }
 
     const data = await response.json();
-    console.log('API Response:', data);
-
     if (!data.choices || !data.choices[0] || !data.choices[0].message) {
       throw new Error('API 返回数据格式错误');
     }

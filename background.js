@@ -20,6 +20,9 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'generateCard') {
     try {
+      if (!tab?.id || !tab.url) {
+        throw new Error('当前页面不支持生成卡片');
+      }
       let text;
       
       if (info.selectionText) {
@@ -47,13 +50,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       });
 
       // 打开卡片生成器
-      chrome.tabs.create({ url: 'card-generator.html' });
+      chrome.tabs.create({ url: chrome.runtime.getURL('card-generator.html') });
       
     } catch (error) {
       console.error('生成卡片失败:', error);
       chrome.notifications.create({
         type: 'basic',
-        iconUrl: 'assets/icons/icon128.png',
+        iconUrl: chrome.runtime.getURL('assets/icons/icon128.png'),
         title: '生成卡片失败',
         message: error.message || '请检查API设置是否正确'
       });
@@ -95,24 +98,48 @@ function getMainContent() {
 }
 
 async function getSummary(pageContent) {
-  const response = await fetch(`${baseUrl}/summarize`, {
+  const settings = await chrome.storage.sync.get([
+    'provider', 'openaiApiKey', 'openaiBaseUrl', 'deepseekApiKey',
+    'deepseekBaseUrl', 'customApiKey', 'customBaseUrl', 'customEndpoint',
+    'model', 'maxTokens', 'temperature'
+  ]);
+  const providerConfig = {
+    openai: { key: settings.openaiApiKey, baseUrl: settings.openaiBaseUrl, endpoint: '/v1/chat/completions' },
+    deepseek: { key: settings.deepseekApiKey, baseUrl: settings.deepseekBaseUrl, endpoint: '/v1/chat/completions' },
+    custom: { key: settings.customApiKey, baseUrl: settings.customBaseUrl, endpoint: settings.customEndpoint || '/v1/chat/completions' }
+  }[settings.provider];
+  if (!providerConfig?.key || !providerConfig.baseUrl) {
+    throw new Error('请先在扩展设置中配置 API');
+  }
+  const baseUrl = providerConfig.baseUrl.replace(/\/+$/, '');
+  const response = await fetch(`${baseUrl}${providerConfig.endpoint.startsWith('/') ? '' : '/'}${providerConfig.endpoint}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
+      'Authorization': `Bearer ${providerConfig.key}`
     },
     body: JSON.stringify({
-      title: pageContent.title,
-      content: pageContent.mainContent
+      model: settings.model,
+      messages: [
+        { role: 'system', content: '你是一个专业的文章总结助手。请简明扼要地总结以下内容，突出重点。' },
+        { role: 'user', content: `标题：${pageContent.title}\n\n内容：${pageContent.mainContent}` }
+      ],
+      max_tokens: Number(settings.maxTokens) || 300,
+      temperature: Number(settings.temperature) || 0.5
     })
   });
 
   if (!response.ok) {
-    throw new Error('API请求失败');
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error?.message || `API请求失败（${response.status}）`);
   }
 
   const data = await response.json();
-  return data.summary;
+  const summary = data.choices?.[0]?.message?.content || data.summary;
+  if (!summary) {
+    throw new Error('API 返回数据格式错误');
+  }
+  return summary;
 }
 
 // 处理来自content script的消息

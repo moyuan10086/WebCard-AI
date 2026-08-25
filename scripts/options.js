@@ -235,12 +235,27 @@ async function testApiConnection(settings) {
         max_tokens: 5
       });
       break;
+    case 'custom':
+      apiKey = settings.customApiKey;
+      baseUrl = settings.customBaseUrl;
+      testEndpoint = settings.customEndpoint || '/v1/chat/completions';
+      headers = {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      };
+      body = JSON.stringify({
+        model: settings.customModel,
+        messages: [{ role: 'user', content: 'test' }],
+        max_tokens: 5
+      });
+      break;
     default:
       throw new Error('不支持的API提供商');
   }
 
   try {
-    console.log('Testing API connection:', `${baseUrl}${testEndpoint}`);
+    baseUrl = baseUrl.replace(/\/+$/, '');
+    testEndpoint = testEndpoint.startsWith('/') ? testEndpoint : `/${testEndpoint}`;
     const response = await fetch(`${baseUrl}${testEndpoint}`, {
       method: 'POST',
       headers: headers,

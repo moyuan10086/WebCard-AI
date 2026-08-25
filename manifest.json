@@ -14,7 +14,8 @@
     "scripting",
     "tabs",
     "contextMenus",
-    "clipboardWrite"
+    "clipboardWrite",
+    "notifications"
   ],
   "options_ui": {
     "page": "options.html",

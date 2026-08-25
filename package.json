@@ -1,7 +1,7 @@
 {
-  "name": "webpage-card-generator",
+  "name": "webcard-ai",
   "version": "1.0.0",
-  "description": "Chrome扩展 - 网页卡片生成器",
+  "description": "将网页内容快速生成可分享卡片的 Chrome 扩展",
   "private": true,
   "scripts": {
     "generate:icons": "node assets/icons/generate_icons.js",
@@ -10,8 +10,7 @@
     "build:assets": "npm run generate:icons && npm run generate:previews && npm run convert:images"
   },
   "dependencies": {
-    "sharp": "^0.32.1",
-    "webpage-card-generator": "file:"
+    "sharp": "^0.32.1"
   },
   "devDependencies": {
     "html2canvas": "^1.4.1",
@@ -23,13 +22,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yourusername/webpage-card-generator.git"
+    "url": "git+https://github.com/moyuan10086/WebCard-AI.git"
   },
   "keywords": [
     "chrome-extension",
     "card-generator",
     "webpage-sharing"
   ],
-  "author": "Your Name",
+  "author": "moyuan10086",
   "license": "MIT"
 }
